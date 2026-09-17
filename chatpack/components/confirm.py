@@ -32,10 +32,10 @@ class ConfirmDialog(BaseField):
             [
                 [
                     InlineKeyboardButton(
-                        self.yes_text, callback_data="cp:confirm:yes"
+                        self.yes_text, callback_data=f"{self.CALLBACK_PREFIX}:{self.key}:yes"
                     ),
                     InlineKeyboardButton(
-                        self.no_text, callback_data="cp:confirm:no"
+                        self.no_text, callback_data=f"{self.CALLBACK_PREFIX}:{self.key}:no"
                     ),
                 ]
             ]
@@ -50,12 +50,15 @@ class ConfirmDialog(BaseField):
     async def process_response(
         self, update: Message | CallbackQuery, sent_message: Message
     ) -> bool | None:
-        """Processes the inline button callback."""
-        if isinstance(update, CallbackQuery):
-            value = update.data.split(":")[-1]
-            return value == "yes"
+        """Converts the yes/no callback into a boolean answer."""
+        if not isinstance(update, CallbackQuery):
+            return None
 
-        return None
+        segments = self._parse_callback(update.data)
+        if segments is None:
+            return None
+
+        return ":".join(segments) == "yes"
 
     async def ask_value(self, client, chat_id: int, timeout: int = 120) -> bool:
         """A helper method for standalone usage that returns only the boolean result.

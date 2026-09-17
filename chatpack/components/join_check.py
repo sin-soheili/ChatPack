@@ -1,4 +1,3 @@
-import asyncio
 from typing import List, Union
 from pyrogram.types import (
     InlineKeyboardMarkup,
@@ -59,7 +58,7 @@ class JoinChecker(BaseField):
         buttons.append(
             [
                 InlineKeyboardButton(
-                    self.button_text, callback_data=f"cp:{self.key}:verify"
+                    self.button_text, callback_data=f"{self.CALLBACK_PREFIX}:{self.key}:verify"
                 )
             ]
         )
@@ -91,23 +90,28 @@ class JoinChecker(BaseField):
         self, update: Message | CallbackQuery, sent_message: Message
     ) -> bool | None:
         """Inspects verification actions and shows alerts if conditions are unfulfilled."""
-        if isinstance(update, CallbackQuery):
-            value = update.data.split(":")[-1]
+        if not isinstance(update, CallbackQuery):
+            return None
 
-            if value == "verify":
-                user_id = update.from_user.id
-                is_member = await self._check_membership(update._client, user_id)
+        segments = self._parse_callback(update.data)
+        if segments is None or segments[0] != "verify":
+            return None
 
-                if is_member:
-                    await update.answer()
-                    await sent_message.edit_text(
-                        self.success_message_format.format(prompt=self.prompt)
-                    )
-                    return True
-                else:
-                    await update.answer(text=self.not_joined_alert, show_alert=True)
-                    return None
-        return None
+        if update.from_user is None:
+            return None
+
+        user_id = update.from_user.id
+        is_member = await self._check_membership(update._client, user_id)
+
+        if not is_member:
+            await update.answer(text=self.not_joined_alert, show_alert=True)
+            return None
+
+        await update.answer()
+        await sent_message.edit_text(
+            self.success_message_format.format(prompt=self.prompt)
+        )
+        return True
 
     async def ask_value(self, client, chat_id: int, timeout: int = 120) -> bool:
         """A helper method for standalone usage that yields a pure boolean result."""

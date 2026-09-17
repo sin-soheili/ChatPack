@@ -19,16 +19,23 @@ class Form:
         self.cleanup = cleanup
 
     async def run(self, client: Client, chat_id: int) -> dict | None:
-        """Executes each assigned field sequentially and compiles the gathered response datasets."""
+        """Executes the fields in order and compiles the gathered response dataset.
+
+        Every field appends its prompt/answer message IDs to one shared list, so
+        the cleanup routine still deletes the whole UI when a flow ends by
+        timeout or by ``/cancel`` instead of by a valid answer.
+        """
         results = {}
         all_tracked_ids = []
 
         try:
             for field in self.fields:
-                value, msg_ids = await field.ask(
-                    client, chat_id, timeout=self.timeout_per_field
+                value, _ = await field.ask(
+                    client,
+                    chat_id,
+                    timeout=self.timeout_per_field,
+                    tracked_ids=all_tracked_ids,
                 )
-                all_tracked_ids.extend(msg_ids)
                 results[field.key] = value
 
             if self.cleanup and all_tracked_ids:

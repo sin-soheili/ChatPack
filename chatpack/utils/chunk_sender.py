@@ -5,15 +5,16 @@ from pyrogram.types import Message
 
 
 class ChunkSender:
-    """A utility component designed to handle safe distribution of long text payloads.
+    """A utility component for safe distribution of long text payloads.
 
-    It slices oversized content into structured blocks without splitting words across boundary layers
-    and sends them sequentially respecting Telegram traffic flood guidelines.
+    It slices oversized content into structured blocks without splitting words
+    across boundary layers and sends them sequentially while respecting
+    Telegram flood guidelines.
     """
 
     @staticmethod
     def split_text(text: str, max_chars: int = 4000) -> List[str]:
-        """Splits long text structures using newline markers into dimensionally compliant packages."""
+        """Splits long text into newline-aligned chunks of at most ``max_chars``."""
         if len(text) <= max_chars:
             return [text]
 
@@ -30,7 +31,7 @@ class ChunkSender:
                     current_length = 0
 
                 for i in range(0, len(line), max_chars):
-                    chunks.append(line[i : i + max_chars])
+                    chunks.append(line[i:i + max_chars])
                 continue
 
             if current_length + len(line) + len(current_chunk) > max_chars:
@@ -48,7 +49,7 @@ class ChunkSender:
 
     @classmethod
     async def send(
-        self,
+        cls,
         client: Client,
         chat_id: int,
         text: str,
@@ -57,7 +58,7 @@ class ChunkSender:
         **kwargs,
     ) -> List[Message]:
         """Dispatches text chunks sequentially to the target chat with managed intervals."""
-        chunks = self.split_text(text, max_chars=max_chars)
+        chunks = cls.split_text(text, max_chars=max_chars)
         sent_messages = []
 
         for chunk in chunks:

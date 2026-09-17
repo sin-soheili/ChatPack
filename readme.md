@@ -59,9 +59,9 @@ Stop wrestling with complex global state machines, messy database tables, or cha
 
 ### ✨ Key Features
 
-* **⚡ Sequential Execution Runtime:** Write complex multi-step interactive flows using clean, native `await` syntax without manually tracking user state histories.
+* **⚡ Sequential Execution Runtime:** Write complex multi-step interactive flows - linear or branching - using clean, native `await` syntax without manually tracking user state histories.
 * **💡 Dual Invocation APIs:** Use standard Form-level tracking via `ask()` or pull pure scalar values directly using the modern standalone `ask_value()` method.
-* **🧩 Rich Interactive UI Suite:** Out-of-the-box components for text fields, choice menus, channel subscription walls, star ratings, nested menus, and confirmation dialogs.
+* **🧩 Rich Interactive UI Suite:** Out-of-the-box components for text fields, choice menus, multi-select checkbox menus, photo batches, branching flows, channel subscription walls, star ratings, nested menus, and confirmation dialogs.
 * **🧹 Automated UI Cleanup:** Optional engine routines to automatically flush intermediate prompt and response messages upon completion, keeping the user's chat history immaculate.
 * **⚙️ Zero Configuration Boilerplate:** 100% granular control over localization, layouts, button labels, emojis, and custom input validation.
 
@@ -135,7 +135,7 @@ async def chatpack_callback_interceptor(
     client: Client, callback_query: CallbackQuery
 ):
     if listener_manager.resolve(callback_query.message.chat.id, callback_query):
-        await callback_query.answer()
+        # The component answers the query itself, so never answer it twice.
         callback_query.stop_propagation()
 
 
@@ -176,7 +176,7 @@ if __name__ == "__main__":
 Perfect for verifying high-risk actions (like deleting accounts or flushing data) using native boolean checks via `ask_value()`:
 
 ```python
-from chatpack.components.confirm import ConfirmDialog
+from chatpack import ConfirmDialog
 
 dialog = ConfirmDialog("Are you sure you want to permanently delete your data?")
 confirmed = await dialog.ask_value(client, message.chat.id, timeout=30)
@@ -275,6 +275,110 @@ await ChunkSender.send(
     max_chars=4000,
     delay=0.2,
 )
+
+```
+
+---
+
+### 7. Conditional Branching Flows (`BranchingForm`)
+
+Not every conversation is a straight line. `BranchingForm` walks a graph of fields and resolves each next step with either a static key or a callback that inspects everything collected so far:
+
+```python
+from chatpack import BranchingForm, SelectMenu, TextInput
+
+
+def after_request_type(current_value, all_results):
+    """Pick the follow-up question from the answer that was just given."""
+    return "buy_budget" if current_value == "buy" else "sell_price"
+
+
+form = BranchingForm(
+    fields=[
+        SelectMenu(
+            key="request_type",
+            prompt="🏠 Buy or sell?",
+            options={"buy": "🔍 Buy", "sell": "🏷️ Sell"},
+        ),
+        TextInput(key="buy_budget", prompt="Maximum budget?"),
+        TextInput(key="sell_price", prompt="Asking price?"),
+        TextInput(key="phone", prompt="Contact phone?"),
+    ],
+    routes={
+        "request_type": after_request_type,
+        "buy_budget": "phone",   # static jump straight to the shared step
+        "sell_price": "phone",
+        "phone": None,           # None ends the flow
+    },
+    start_key="request_type",
+    cleanup=True,
+)
+
+data = await form.run(client, message.chat.id)
+
+```
+
+### 8. Multi-Select Checkbox Menu (`MultiSelectMenu`)
+
+Collect several answers on one keyboard. The user toggles freely, minimum and maximum limits are enforced with popup alerts, and the result comes back in the order the options were declared - never in click order:
+
+```python
+from chatpack import MultiSelectMenu, Option
+
+amenities = MultiSelectMenu(
+    key="amenities",
+    prompt="🏠 **Select Property Amenities:**",
+    options=[
+        Option(key="elevator", label="Elevator", icon="🛗"),
+        Option(key="parking", label="Parking", icon="🅿️"),
+        Option(key="pool", label="Swimming Pool", icon="🏊"),
+    ],
+    min_selections=1,
+    max_selections=2,
+    columns=2,
+    confirm_text="☑️ Save Amenities",
+)
+
+selected = await amenities.ask_value(client, message.chat.id)
+# ["elevator", "pool"] - declared order, not click order
+
+```
+
+### 9. Photo Batch Collector (`PhotoCollector`)
+
+Gather an image dump - listings, screenshots, receipts - with a live counter on the finish button, an upload ceiling, and a minimum batch size before it is accepted:
+
+```python
+from chatpack import PhotoCollector
+
+photos = PhotoCollector(
+    key="photos",
+    prompt="📸 **Send your photos one by one.**\n\nPress the button when finished:",
+    min_photos=1,
+    max_photos=5,
+    confirm_text="☑️ Finish & Submit Photos",
+)
+
+file_ids = await photos.ask_value(client, message.chat.id)
+
+```
+
+---
+
+## 🔐 Callback Namespacing
+
+Every inline button a component renders carries a namespaced payload - `cp:<field key>:<action>[:<value>]` - and every field ignores payloads that do not belong to its own key. A stale button left over from an earlier flow can therefore never be mistaken for an answer to the question that is currently on screen.
+
+---
+
+## 🧪 Tests
+
+The suite runs fully offline: real Pyrogram update objects drive the components while a recording fake client captures every outbound API call. No credentials, no network, and no sleeping on Telegram timers.
+
+```bash
+pip install -e ".[dev]"      # installs pytest + flake8
+python -m pytest -q          # run the suite
+python -m flake8             # lint the package, the tests, and the demo bot
 
 ```
 

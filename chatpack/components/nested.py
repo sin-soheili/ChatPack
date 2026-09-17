@@ -51,7 +51,7 @@ class NestedMenu(BaseField):
                 buttons.append(
                     [
                         InlineKeyboardButton(
-                            key, callback_data=f"cp:{self.key}:go:{key}"
+                            key, callback_data=f"{self.CALLBACK_PREFIX}:{self.key}:go:{key}"
                         )
                     ]
                 )
@@ -60,14 +60,14 @@ class NestedMenu(BaseField):
         if len(self.current_path) > 0:
             nav_buttons.append(
                 InlineKeyboardButton(
-                    self.back_button_text, callback_data=f"cp:{self.key}:back"
+                    self.back_button_text, callback_data=f"{self.CALLBACK_PREFIX}:{self.key}:back"
                 )
             )
         if len(self.current_path) > 1:
             nav_buttons.append(
                 InlineKeyboardButton(
                     self.main_menu_button_text,
-                    callback_data=f"cp:{self.key}:main",
+                    callback_data=f"{self.CALLBACK_PREFIX}:{self.key}:main",
                 )
             )
 
@@ -84,44 +84,53 @@ class NestedMenu(BaseField):
         self, update: Message | CallbackQuery, sent_message: Message
     ) -> Any | None:
         """Manages forward, back, and home routing states within the inline menu network."""
-        if isinstance(update, CallbackQuery):
-            await update.answer()
+        if not isinstance(update, CallbackQuery):
+            return None
 
-            data_parts = update.data.split(":")
-            action = data_parts[-2] if len(data_parts) >= 3 else data_parts[-1]
-            value = data_parts[-1]
+        segments = self._parse_callback(update.data)
+        if segments is None:
+            return None
 
-            if action == "go":
-                self.current_path.append(value)
-                next_level = self._get_current_level()
+        action = segments[0]
+        value = ":".join(segments[1:])
 
-                if not isinstance(next_level, dict):
-                    await sent_message.edit_text(
-                        self.success_message_format.format(
-                            prompt=self.prompt, selection=value
-                        )
+        await update.answer()
+
+        if action == "go":
+            current_level = self._get_current_level()
+            if not isinstance(current_level, dict) or value not in current_level:
+                return None
+
+            self.current_path.append(value)
+            next_level = self._get_current_level()
+
+            if not isinstance(next_level, dict):
+                await sent_message.edit_text(
+                    self.success_message_format.format(
+                        prompt=self.prompt, selection=value
                     )
-                    return next_level
-
-                await sent_message.edit_reply_markup(
-                    reply_markup=self._build_keyboard()
                 )
-                return None
+                return next_level
 
-            elif value == "back":
-                if self.current_path:
-                    self.current_path.pop()
-                await sent_message.edit_reply_markup(
-                    reply_markup=self._build_keyboard()
-                )
-                return None
+            await sent_message.edit_reply_markup(
+                reply_markup=self._build_keyboard()
+            )
+            return None
 
-            elif value == "main":
-                self.current_path.clear()
-                await sent_message.edit_reply_markup(
-                    reply_markup=self._build_keyboard()
-                )
-                return None
+        if action == "back":
+            if self.current_path:
+                self.current_path.pop()
+            await sent_message.edit_reply_markup(
+                reply_markup=self._build_keyboard()
+            )
+            return None
+
+        if action == "main":
+            self.current_path.clear()
+            await sent_message.edit_reply_markup(
+                reply_markup=self._build_keyboard()
+            )
+            return None
 
         return None
 

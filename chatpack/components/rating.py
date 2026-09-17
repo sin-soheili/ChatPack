@@ -36,14 +36,18 @@ class RatingStars(BaseField):
         for i in range(1, self.max_stars + 1):
             icon = "⭐" if i <= self.current_rating else "⚫"
             star_buttons.append(
-                InlineKeyboardButton(icon, callback_data=f"cp:{self.key}:set:{i}")
+                InlineKeyboardButton(
+                    icon,
+                    callback_data=f"{self.CALLBACK_PREFIX}:{self.key}:set:{i}",
+                )
             )
 
         keyboard = [
             star_buttons,
             [
                 InlineKeyboardButton(
-                    self.submit_button_text, callback_data=f"cp:{self.key}:submit"
+                    self.submit_button_text,
+                    callback_data=f"{self.CALLBACK_PREFIX}:{self.key}:submit",
                 )
             ],
         ]
@@ -57,27 +61,35 @@ class RatingStars(BaseField):
         self, update: Message | CallbackQuery, sent_message: Message
     ) -> int | None:
         """Handles dynamic score rendering steps and finalized submissions."""
-        if isinstance(update, CallbackQuery):
-            await update.answer()
+        if not isinstance(update, CallbackQuery):
+            return None
 
-            data_parts = update.data.split(":")
-            action = data_parts[-2] if len(data_parts) >= 3 else data_parts[-1]
-            value = data_parts[-1]
+        segments = self._parse_callback(update.data)
+        if segments is None:
+            return None
 
-            if action == "set":
-                self.current_rating = int(value)
-                await sent_message.edit_reply_markup(
-                    reply_markup=self._build_keyboard()
-                )
+        action = segments[0]
+        value = ":".join(segments[1:])
+
+        await update.answer()
+
+        if action == "set":
+            if not value.isdigit():
                 return None
 
-            elif value == "submit":
-                await sent_message.edit_text(
-                    self.success_message_format.format(
-                        prompt=self.prompt, stars=self.current_rating
-                    )
+            self.current_rating = int(value)
+            await sent_message.edit_reply_markup(
+                reply_markup=self._build_keyboard()
+            )
+            return None
+
+        if action == "submit":
+            await sent_message.edit_text(
+                self.success_message_format.format(
+                    prompt=self.prompt, stars=self.current_rating
                 )
-                return self.current_rating
+            )
+            return self.current_rating
 
         return None
 
