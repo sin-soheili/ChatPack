@@ -1,6 +1,5 @@
 import asyncio
 from typing import List
-from pyrogram import Client
 from pyrogram.types import Message as PyroMessage
 from chatpack.core.field import BaseField
 
@@ -62,3 +61,8 @@ class BroadcastSender(BaseField):
             }
 
         return None
+
+    async def ask_value(self, client, chat_id: int, timeout: int = 120) -> dict | None:
+        """A helper for standalone usage that yields the broadcast statistics."""
+        value, _ = await self.ask(client, chat_id, timeout=timeout)
+        return value

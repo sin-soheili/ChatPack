@@ -30,7 +30,12 @@ class SelectMenu(BaseField):
         buttons = []
         for value, text in self.options.items():
             buttons.append(
-                [InlineKeyboardButton(text, callback_data=f"cp:{self.key}:{value}")]
+                [
+                    InlineKeyboardButton(
+                        text,
+                        callback_data=f"{self.CALLBACK_PREFIX}:{self.key}:{value}",
+                    )
+                ]
             )
         return InlineKeyboardMarkup(buttons)
 
@@ -43,17 +48,22 @@ class SelectMenu(BaseField):
     async def process_response(
         self, update: Message | CallbackQuery, sent_message: Message
     ) -> str | None:
-        """Extracts the interacting node key and replaces buttons with static feedback text."""
-        if isinstance(update, CallbackQuery):
-            data_parts = update.data.split(":")
-            value = data_parts[-1]
+        """Extracts the chosen option key and replaces the buttons with a receipt."""
+        if not isinstance(update, CallbackQuery):
+            return None
 
-            await sent_message.edit_text(
-                f"{self.prompt}\n\n✅ Selected: *{self.options.get(value)}*"
-            )
-            return value
+        segments = self._parse_callback(update.data)
+        if segments is None:
+            return None
 
-        return None
+        value = ":".join(segments)
+        if value not in self.options:
+            return None
+
+        await sent_message.edit_text(
+            f"{self.prompt}\n\n✅ Selected: *{self.options[value]}*"
+        )
+        return value
 
     async def ask_value(self, client, chat_id: int, timeout: int = 120) -> str:
         """A helper method for standalone usage that yields the raw selected string value."""

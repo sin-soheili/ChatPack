@@ -1,7 +1,7 @@
 import asyncio
 from typing import Callable, Any
 from pyrogram import Client
-from pyrogram.types import Message, CallbackQuery
+from pyrogram.types import Message
 from chatpack.utils.listener import listener_manager
 
 
@@ -11,6 +11,10 @@ class BaseField:
     It manages the lifecycle of prompting, awaiting asynchronous updates,
     input validation, timeout handling, and tracking message IDs for cleanup.
     """
+
+    #: Namespace prefix every component uses for its callback payloads
+    #: (``cp:<field key>:<action>[:<value>]``).
+    CALLBACK_PREFIX = "cp"
 
     def __init__(
         self,
@@ -34,17 +38,59 @@ class BaseField:
                 return False
         return True
 
+    def _parse_callback(self, data: str | bytes | None) -> list[str] | None:
+        """Extracts the payload segments of a callback owned by this field.
+
+        Buttons are namespaced as ``cp:<field key>:<action>[:<value>]`` so a
+        stale or foreign keyboard cannot be mistaken for the current flow.
+
+        Args:
+            data (str | bytes | None): The raw ``callback_data`` of the update.
+
+        Returns:
+            list[str] | None: The segments after the namespace (for example
+            ``["set", "4"]``), or ``None`` when the payload is missing or does
+            not belong to this field.
+        """
+        if not isinstance(data, str):
+            return None
+
+        parts = data.split(":")
+        if len(parts) < 3 or parts[0] != self.CALLBACK_PREFIX:
+            return None
+        if parts[1] != self.key:
+            return None
+        return parts[2:]
+
     def _get_kwargs(self, is_retry: bool = False) -> dict:
         """Hook to append extra arguments like reply_markup to the prompt message."""
         return {}
 
     async def ask(
-        self, client: Client, chat_id: int, timeout: int = 120
+        self,
+        client: Client,
+        chat_id: int,
+        timeout: int = 120,
+        tracked_ids: list[int] | None = None,
     ) -> tuple[Any, list[int]]:
-        """Orchestrates the message request/response loop within a secure chat lock."""
+        """Orchestrates the message request/response loop within a secure chat lock.
+
+        Args:
+            client (Client): The Pyrogram client used to send the prompts.
+            chat_id (int): The target Telegram chat ID.
+            timeout (int, optional): Seconds to wait for each user answer.
+            tracked_ids (list[int] | None, optional): An accumulator owned by the
+                caller. When supplied, every prompt and answer ID is appended to
+                it, so the IDs survive the ``TimeoutError`` / ``CancelledError``
+                that a form still has to clean up after. Without it the field
+                keeps its own private list.
+
+        Returns:
+            tuple[Any, list[int]]: The validated value and the tracked IDs.
+        """
         current_prompt = self.prompt
         is_retry = False
-        tracked_message_ids = []
+        tracked_message_ids = tracked_ids if tracked_ids is not None else []
 
         while True:
             extra_kwargs = self._get_kwargs(is_retry=is_retry)
@@ -86,6 +132,6 @@ class BaseField:
                     await client.send_message(chat_id, self.timeout_message)
                     raise asyncio.TimeoutError("Flow timed out.")
 
-                except Exception as e:
+                except Exception:
                     listener_manager.unregister_listener(chat_id)
-                    raise e
+                    raise
