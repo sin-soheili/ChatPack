@@ -73,7 +73,13 @@ class JoinChecker(BaseField):
         joined_count = 0
         for channel in self.channels:
             try:
-                await client.get_chat_member(chat_id=channel, user_id=user_id)
+                member = await client.get_chat_member(chat_id=channel, user_id=user_id)
+                status = getattr(member, "status", None)
+                status = getattr(status, "value", status)
+                if status in ("left", "kicked", "banned") or (
+                    status == "restricted" and not getattr(member, "is_member", False)
+                ):
+                    continue
                 joined_count += 1
                 if self.mode == "any":
                     return True

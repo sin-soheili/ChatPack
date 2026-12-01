@@ -10,6 +10,16 @@ from chatpack.core.field import BaseField
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 INTERACTIVE_COMPONENTS = (
+    "ContactInput",
+    "LanguagePicker",
+    "LocationInput",
+    "MessagePreview",
+    "QuantityStepper",
+    "RankingMenu",
+    "RepeatableGroup",
+    "SupportHandoff",
+    "TagInput",
+    "VoiceNoteInput",
     "BroadcastSender",
     "ConfirmDialog",
     "JoinChecker",
@@ -29,7 +39,7 @@ READMES = ("readme.md", "PYPI_README.md")
 def test_version_matches_the_declared_packaging_version():
     """One version, two places: the package and the packaging metadata."""
     tomllib = pytest.importorskip("tomllib", reason="needs Python 3.11+")
-    payload = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text())
+    payload = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
     assert chatpack.__version__ == payload["project"]["version"]
 
@@ -59,7 +69,7 @@ def test_every_interactive_component_exposes_both_invocation_styles():
 
 @pytest.mark.parametrize("filename", READMES)
 def test_readmes_document_every_public_name(filename):
-    text = (REPO_ROOT / filename).read_text()
+    text = (REPO_ROOT / filename).read_text(encoding="utf-8")
     missing = [name for name in chatpack.__all__ if name not in text]
 
     assert missing == []

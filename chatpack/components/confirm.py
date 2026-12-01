@@ -58,13 +58,14 @@ class ConfirmDialog(BaseField):
         if segments is None:
             return None
 
+        await update.answer()
         return ":".join(segments) == "yes"
 
     async def ask_value(self, client, chat_id: int, timeout: int = 120) -> bool:
         """A helper method for standalone usage that returns only the boolean result.
 
         Args:
-            client: The Pyrogram Client instance.
+            client: A Pyrogram client or ChatPack adapter.
             chat_id (int): The target Telegram chat ID.
             timeout (int, optional): Expiration time in seconds. Defaults to 120.
 

@@ -1,7 +1,6 @@
 import asyncio
 from typing import List, Dict, Any, Callable, Union, Optional
-from pyrogram import Client
-from chatpack.core.field import BaseField
+from chatpack.core.field import BaseField, FieldClient
 
 
 class BranchingForm:
@@ -30,7 +29,7 @@ class BranchingForm:
         self.timeout_per_field = timeout_per_field
         self.cleanup = cleanup
 
-    async def run(self, client: Client, chat_id: int) -> Optional[Dict[str, Any]]:
+    async def run(self, client: FieldClient, chat_id: int) -> Optional[Dict[str, Any]]:
         """Executes the branching sequence until a terminal node is reached.
 
         As in :class:`~chatpack.core.form.Form`, every field appends its message

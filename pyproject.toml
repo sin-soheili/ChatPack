@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chatpack-ui"
-version = "1.0.3"
+version = "1.2.0"
 authors = [
     { name = "Setayesh Soheili", email = "sinsoheili11@gmail.com" }
 ]
-description = "An advanced, asynchronous UI component toolkit built on top of Pyrogram for stateful Telegram bots."
+description = "Async conversation components for Telegram bots using Pyrogram, Telethon or aiogram."
 readme = "PYPI_README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 
 classifiers = [
@@ -19,8 +19,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "pyrogram>=2.0.0",
-    "tgcrypto>=1.2.0",
+    "pyrogram>=2,<3",
     "python-dotenv>=1.0.0"
 ]
 
@@ -28,11 +27,15 @@ dependencies = [
 include = ["chatpack*"]
 
 [project.urls]
-"Homepage" = "https://github.com/thenewbiebackpack/chatpack"
-"Bug Tracker" = "https://github.com/thenewbiebackpack/chatpack/issues"
+"Homepage" = "https://github.com/sin-soheili/ChatPack"
+"Bug Tracker" = "https://github.com/sin-soheili/ChatPack/issues"
+"Documentation" = "https://chatpack.setayesh-soheili.ir/docs/"
 "Community" = "https://t.me/backpack_dev"
 
 [project.optional-dependencies]
+aiogram = ["aiogram>=3.13,<4"]
+telethon = ["telethon>=1.40,<2"]
+speedups = ["tgcrypto>=1.2.0"]
 dev = [
     "pytest>=7.0",
     "flake8>=6.0",

@@ -1,8 +1,15 @@
 import asyncio
-from typing import Callable, Any
-from pyrogram import Client
+from typing import Callable, Any, Protocol
 from pyrogram.types import Message
 from chatpack.utils.listener import listener_manager
+
+
+class FieldClient(Protocol):
+    async def send_message(self, chat_id: int, text: str, **kwargs) -> Message:
+        ...
+
+    async def delete_messages(self, chat_id: int, message_ids: list[int]) -> Any:
+        ...
 
 
 class BaseField:
@@ -66,9 +73,16 @@ class BaseField:
         """Hook to append extra arguments like reply_markup to the prompt message."""
         return {}
 
+    def _prompt_text(self) -> str:
+        return self.prompt
+
+    async def ask_value(self, client: FieldClient, chat_id: int, timeout: int = 120) -> Any:
+        value, _ = await self.ask(client, chat_id, timeout=timeout)
+        return value
+
     async def ask(
         self,
-        client: Client,
+        client: FieldClient,
         chat_id: int,
         timeout: int = 120,
         tracked_ids: list[int] | None = None,
@@ -76,7 +90,7 @@ class BaseField:
         """Orchestrates the message request/response loop within a secure chat lock.
 
         Args:
-            client (Client): The Pyrogram client used to send the prompts.
+            client: A Pyrogram client, AiogramAdapter, or TelethonAdapter.
             chat_id (int): The target Telegram chat ID.
             timeout (int, optional): Seconds to wait for each user answer.
             tracked_ids (list[int] | None, optional): An accumulator owned by the
@@ -88,7 +102,8 @@ class BaseField:
         Returns:
             tuple[Any, list[int]]: The validated value and the tracked IDs.
         """
-        current_prompt = self.prompt
+        listener = getattr(client, "_chatpack_listener", listener_manager)
+        current_prompt = self._prompt_text()
         is_retry = False
         tracked_message_ids = tracked_ids if tracked_ids is not None else []
 
@@ -103,7 +118,7 @@ class BaseField:
                 loop = asyncio.get_running_loop()
                 future = loop.create_future()
 
-                listener_manager.register_listener(chat_id, future)
+                listener.register_listener(chat_id, future, sent_message.id)
 
                 try:
                     update = await asyncio.wait_for(future, timeout=timeout)
@@ -124,14 +139,12 @@ class BaseField:
                         return value, tracked_message_ids
 
                     is_retry = True
-                    current_prompt = f"⚠️ {self.error_message}\n\n{self.prompt}"
+                    current_prompt = f"⚠️ {self.error_message}\n\n{self._prompt_text()}"
                     break
 
                 except asyncio.TimeoutError:
-                    listener_manager.unregister_listener(chat_id)
                     await client.send_message(chat_id, self.timeout_message)
                     raise asyncio.TimeoutError("Flow timed out.")
 
-                except Exception:
-                    listener_manager.unregister_listener(chat_id)
-                    raise
+                finally:
+                    listener.unregister_listener(chat_id, future)

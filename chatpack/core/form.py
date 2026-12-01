@@ -1,6 +1,6 @@
 import asyncio
 from typing import List, Any
-from pyrogram import Client
+from chatpack.core.field import FieldClient
 
 
 class Form:
@@ -18,7 +18,7 @@ class Form:
         self.timeout_per_field = timeout_per_field
         self.cleanup = cleanup
 
-    async def run(self, client: Client, chat_id: int) -> dict | None:
+    async def run(self, client: FieldClient, chat_id: int) -> dict | None:
         """Executes the fields in order and compiles the gathered response dataset.
 
         Every field appends its prompt/answer message IDs to one shared list, so

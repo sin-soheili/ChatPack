@@ -60,6 +60,7 @@ class SelectMenu(BaseField):
         if value not in self.options:
             return None
 
+        await update.answer()
         await sent_message.edit_text(
             f"{self.prompt}\n\n✅ Selected: *{self.options[value]}*"
         )

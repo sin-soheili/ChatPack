@@ -1,7 +1,7 @@
 import asyncio
 from typing import List
-from pyrogram import Client
 from pyrogram.types import Message
+from chatpack.core.field import FieldClient
 
 
 class ChunkSender:
@@ -50,7 +50,7 @@ class ChunkSender:
     @classmethod
     async def send(
         cls,
-        client: Client,
+        client: FieldClient,
         chat_id: int,
         text: str,
         max_chars: int = 4000,
